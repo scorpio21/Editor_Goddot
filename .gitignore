@@ -1,0 +1,21 @@
+# Godot 4
+.godot/
+*.translation
+export_presets.cfg
+*.uid
+
+# Sistema
+Thumbs.db
+Desktop.ini
+.DS_Store
+ehthumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*~
+
+# Herramientas locales
+graphify-out/
+.cursor/
