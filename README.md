@@ -124,3 +124,5 @@ Argentum Online es un proyecto independiente. Este editor no está afiliado de f
 ## Contribuir
 
 Los informes de error y las peticiones de mejora son bienvenidos en la pestaña [Issues](https://github.com/scorpio21/Editor_Goddot/issues) del repositorio.
+
+Wiki: https://deepwiki.com/scorpio21/Editor_Goddot
