@@ -75,7 +75,7 @@ Editor_Godot/
 ## Uso
 
 1. En **Formato**, elige el tipo de archivo (`graficos.ini`, `cuerpos.dat`, etc.).
-2. Pulsa **Cargar**.
+2. Pulsa **Cargar**, o **Elegir…** para abrirlo desde cualquier carpeta (por ejemplo, la `Init` de tu cliente). La carpeta `Graficos` se busca al lado y, si no está, se te pide. Ambas se recuerdan, así que no hace falta copiar nada al proyecto.
 3. Selecciona un ID en la lista o introdúcelo en **Buscar ID**.
 4. En la previsualización verás:
    - el sprite recortado;

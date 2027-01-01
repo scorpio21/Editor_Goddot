@@ -39,7 +39,6 @@ theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Root/TopBar/TopHB"]
 layout_mode = 2
-size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.9, 0.7, 0.2, 1)
 theme_override_font_sizes/font_size = 20
 text = "  AO GRH Editor"
@@ -75,6 +74,10 @@ layout_mode = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "  Cargar  "
 
+[node name="BtnElegir" type="Button" parent="Root/TopBar/TopHB"]
+layout_mode = 2
+text = "Elegir…"
+
 [node name="VSep" type="VSeparator" parent="Root/TopBar/TopHB"]
 layout_mode = 2
 
@@ -100,9 +103,11 @@ text = " ❓ Ayuda "
 
 [node name="LblStatus" type="Label" parent="Root/TopBar/TopHB"]
 layout_mode = 2
-size_flags_horizontal = 10
+size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.5, 0.9, 0.5, 1)
 text = ""
+clip_text = true
+text_overrun_behavior = 3
 vertical_alignment = 1
 
 
@@ -141,7 +146,7 @@ dialog_text = "¡Bienvenido al Visor de Gráficos y Equipamiento de Argentum Onl
 
 - MODO DE USO -
 1. Selecciona un formato en el desplegable superior (Ej. 'Cuerpos DAT').
-2. Haz clic en 'Cargar'. La lista lateral izquierda cobrará vida mostrándote todas las IDs.
+2. Haz clic en 'Cargar', o en 'Elegir…' para abrirlo desde otra carpeta (por ejemplo, la de tu cliente). La lista lateral izquierda cobrará vida mostrándote todas las IDs.
 3. Haz clic en cualquier elemento de la lista para previsualizarlo, o usar la barra de 'Buscar ID' en la parte superior.
 
 - PREVISUALIZACIÓN -
@@ -154,5 +159,6 @@ Nota que algunas Espadas y Escudos 'Comunes' suelen mostrar la hoja/plantilla (s
 dialog_autowrap = true
 
 [connection signal="pressed" from="Root/TopBar/TopHB/BtnLoad" to="." method="_on_load_pressed"]
+[connection signal="pressed" from="Root/TopBar/TopHB/BtnElegir" to="." method="_on_elegir_pressed"]
 [connection signal="pressed" from="Root/TopBar/TopHB/BtnSearch" to="." method="_on_search_pressed"]
 [connection signal="item_selected" from="Root/Body/ListResults" to="." method="_on_item_selected"]

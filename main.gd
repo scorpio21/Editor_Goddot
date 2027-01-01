@@ -1,11 +1,17 @@
 extends Control
 
-# Rutas fijas dentro del proyecto (assets ya incluidos)
+# Rutas por defecto (assets incluidos en el proyecto)
 const INIT_PATH   := "res://assets/Init"
 const GFX_PATH    := "res://assets/Graficos"
 
 var parser    := AOParser.new()
 var tex_cache := TextureCache.new()
+
+# Carpetas en uso; se recuerdan en ruta_config
+var init_dir    := INIT_PATH
+var gfx_dir     := GFX_PATH
+var ruta_config := "user://rutas.cfg"
+var dialogo     := FileDialog.new()
 
 # Referencias UI a la escena principal
 @onready var opt_format:     OptionButton     = $Root/TopBar/TopHB/OptFormat
@@ -31,18 +37,81 @@ const ARCHIVOS := {
 }
 
 func _ready() -> void:
-	tex_cache.set_base_path(GFX_PATH)
+	var cfg := ConfigFile.new()
+	if cfg.load(ruta_config) == OK:
+		var init: String = cfg.get_value("rutas", "init", INIT_PATH)
+		var gfx: String = cfg.get_value("rutas", "graficos", GFX_PATH)
+		if DirAccess.dir_exists_absolute(init): init_dir = init
+		if DirAccess.dir_exists_absolute(gfx): gfx_dir = gfx
+	tex_cache.set_base_path(gfx_dir)
 	btn_help.pressed.connect(help_dialog.popup_centered)
+
+	dialogo.access = FileDialog.ACCESS_FILESYSTEM
+	dialogo.use_native_dialog = true
+	dialogo.file_selected.connect(_on_archivo_elegido)
+	dialogo.dir_selected.connect(_on_graficos_elegidos)
+	add_child(dialogo)
+
+# ─── Carpetas ────────────────────────────────────────────────────────────────
+
+# Ruta de un archivo o subcarpeta sin distinguir mayúsculas; "" si no está
+static func buscar(carpeta: String, nombre: String) -> String:
+	for real in DirAccess.get_files_at(carpeta) + DirAccess.get_directories_at(carpeta):
+		if real.to_lower() == nombre.to_lower():
+			return carpeta.path_join(real)
+	return ""
+
+func _on_elegir_pressed() -> void:
+	var file: String = ARCHIVOS[opt_format.selected]
+	dialogo.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	dialogo.title = "Elegir %s" % file
+	dialogo.filters = PackedStringArray(["*.%s" % file.get_extension(), "* ; Todos"])
+	dialogo.popup_centered_ratio(0.7)
+
+func _on_archivo_elegido(path: String) -> void:
+	var carpeta := path.get_base_dir()
+	if carpeta != init_dir:
+		init_dir = carpeta
+		parser.clear_all()
+
+	# En un cliente AO, Graficos está al lado de Init
+	var gfx := buscar(carpeta.get_base_dir(), "Graficos")
+	if not gfx.is_empty():
+		_usar_graficos(gfx)
+	_cargar(path)
+	if gfx.is_empty():
+		dialogo.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+		dialogo.title = "Elegir la carpeta Graficos"
+		dialogo.popup_centered_ratio.call_deferred(0.7)
+
+func _on_graficos_elegidos(carpeta: String) -> void:
+	_usar_graficos(carpeta)
+	_clear_preview()
+
+func _usar_graficos(carpeta: String) -> void:
+	gfx_dir = carpeta
+	tex_cache.set_base_path(gfx_dir)
+	_guardar_rutas()
+
+func _guardar_rutas() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("rutas", "init", init_dir)
+	cfg.set_value("rutas", "graficos", gfx_dir)
+	cfg.save(ruta_config)
 
 # ─── Carga ───────────────────────────────────────────────────────────────────
 
 func _on_load_pressed() -> void:
+	var file: String = ARCHIVOS[opt_format.selected]
+	var path := buscar(init_dir, file)
+	_cargar(path if not path.is_empty() else init_dir.path_join(file))
+
+func _cargar(path: String) -> void:
 	list_results.clear()
 	_clear_preview()
 
 	var idx  := opt_format.selected
-	var file : String = ARCHIVOS[idx]
-	var path := INIT_PATH + "/" + file
+	var file := path.get_file()
 	var ok   := false
 
 	lbl_status.text = "Cargando %s…" % file
@@ -50,10 +119,10 @@ func _on_load_pressed() -> void:
 	# Si se eligen cabezas, cuerpos o equipo, necesitamos graficos cargados para mostrar sprites
 	if idx >= 2 and parser.grh_data.is_empty():
 		lbl_status.text = "Cargando %s automáticamente…" % ARCHIVOS[0]
-		var grh_ok := parser.load_grh_ini(INIT_PATH + "/" + ARCHIVOS[0])
+		var grh_ok := parser.load_grh_ini(buscar(init_dir, ARCHIVOS[0]))
 		if not grh_ok:
 			# Intentar con .ind como fallback
-			parser.load_grh_ind(INIT_PATH + "/" + ARCHIVOS[1])
+			parser.load_grh_ind(buscar(init_dir, ARCHIVOS[1]))
 
 	match idx:
 		0: ok = parser.load_grh_ini(path)
@@ -102,7 +171,7 @@ func _on_load_pressed() -> void:
 			
 		list_results.add_item(txt)
 		list_results.set_item_metadata(i, id)
-	lbl_status.text = "✔ %d entradas cargadas  |  Grhs: %d" % [keys.size(), parser.grh_data.size()]
+	lbl_status.text = "✔ %d entradas | Grhs: %d" % [keys.size(), parser.grh_data.size()]
 
 # ─── Diccionario activo ───────────────────────────────────────────────────────
 
