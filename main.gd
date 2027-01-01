@@ -1,7 +1,7 @@
 extends Control
 
 # Rutas fijas dentro del proyecto (assets ya incluidos)
-const INIT_PATH   := "res://assets/init"
+const INIT_PATH   := "res://assets/Init"
 const GFX_PATH    := "res://assets/Graficos"
 
 var parser    := AOParser.new()
@@ -21,13 +21,13 @@ var tex_cache := TextureCache.new()
 
 # Mapa de formato → ruta de archivo
 const ARCHIVOS := {
-	0: "graficos.ini",
-	1: "graficos.ind",
+	0: "Graficos.Ini",
+	1: "Graficos.ind",
 	2: "cuerpos.dat",
 	3: "cabezas.ini",
-	4: "cabezas.ind",
-	5: "armas.dat",
-	6: "escudos.dat"
+	4: "Cabezas.ind",
+	5: "Armas.dat",
+	6: "Escudos.dat"
 }
 
 func _ready() -> void:
@@ -49,11 +49,11 @@ func _on_load_pressed() -> void:
 
 	# Si se eligen cabezas, cuerpos o equipo, necesitamos graficos cargados para mostrar sprites
 	if idx >= 2 and parser.grh_data.is_empty():
-		lbl_status.text = "Cargando graficos.ini automáticamente…"
-		var grh_ok := parser.load_grh_ini(INIT_PATH + "/graficos.ini")
+		lbl_status.text = "Cargando %s automáticamente…" % ARCHIVOS[0]
+		var grh_ok := parser.load_grh_ini(INIT_PATH + "/" + ARCHIVOS[0])
 		if not grh_ok:
 			# Intentar con .ind como fallback
-			parser.load_grh_ind(INIT_PATH + "/graficos.ind")
+			parser.load_grh_ind(INIT_PATH + "/" + ARCHIVOS[1])
 
 	match idx:
 		0: ok = parser.load_grh_ini(path)
