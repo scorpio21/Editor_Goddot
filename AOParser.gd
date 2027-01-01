@@ -65,9 +65,15 @@ func load_grh_ind(path: String) -> bool:
 	var f = FileAccess.open(path, FileAccess.READ)
 	if not f: return false
 	
+	# Formato antiguo: cabecera de texto y todos los campos de 16 bits
+	if f.get_buffer(15).get_string_from_ascii() == "Argentum Online":
+		_leer_grh_ind_16(f)
+		return true
+	f.seek(0)
+
 	var _version = f.get_32()
 	var count = f.get_32()
-	
+
 	while not f.eof_reached():
 		var grh = f.get_32()
 		if grh <= 0: break
@@ -94,6 +100,28 @@ func load_grh_ind(path: String) -> bool:
 			}
 			if grh == count: break
 	return true
+
+func _leer_grh_ind_16(f: FileAccess) -> void:
+	# Cabecera (255 + CRC + MagicWord) y 5 enteros sin uso
+	f.seek(263 + 10)
+
+	while f.get_position() < f.get_length():
+		var grh = f.get_16()
+		var num_frames = f.get_16()
+		if grh <= 0 or num_frames <= 0: break
+
+		if num_frames > 1:
+			var frames = []
+			for i in range(num_frames):
+				frames.append(f.get_16())
+			grh_data[grh] = {"num_frames": num_frames, "frames": frames, "speed": f.get_16()}
+		else:
+			grh_data[grh] = {
+				"num_frames": 1,
+				"file_num": f.get_16(),
+				"x": f.get_16(), "y": f.get_16(),
+				"w": f.get_16(), "h": f.get_16()
+			}
 
 # ----------------- [ CUERPOS ] -----------------
 func load_cuerpos_dat(path: String) -> bool:
@@ -246,10 +274,12 @@ func load_cabezas_ind(path: String) -> bool:
 	
 	var num_heads = f.get_16()
 	
+	# Cada cabeza son 4 índices, de 16 o 32 bits según la versión del cliente
+	var es_32: bool = f.get_length() - f.get_position() >= num_heads * 16
+
 	for i in range(1, num_heads + 1):
-		var h1 = f.get_32()
-		var h2 = f.get_32()
-		var h3 = f.get_32()
-		var h4 = f.get_32()
-		head_data[i] = [h1, h2, h3, h4]
+		var head := []
+		for j in 4:
+			head.append(f.get_32() if es_32 else f.get_16())
+		head_data[i] = head
 	return true
