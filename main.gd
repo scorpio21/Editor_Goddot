@@ -10,8 +10,10 @@ var tex_cache := TextureCache.new()
 # Carpetas en uso; se recuerdan en ruta_config
 var init_dir    := INIT_PATH
 var gfx_dir     := GFX_PATH
+var gfx_manual  := false  # true si se fijó en Configuración
 var ruta_config := "user://rutas.cfg"
 var dialogo     := FileDialog.new()
+var dialogo_gfx := FileDialog.new()
 
 # Referencias UI a la escena principal
 @onready var opt_format:     OptionButton     = $Root/TopBar/TopHB/OptFormat
@@ -24,6 +26,8 @@ var dialogo     := FileDialog.new()
 @onready var preview_scroll: ScrollContainer  = $Root/Body/PreviewScroll
 @onready var preview_grid:   GridContainer    = $Root/Body/PreviewScroll/PreviewGrid
 @onready var help_dialog:    AcceptDialog     = $HelpDialog
+@onready var config_dialog:  AcceptDialog     = $ConfigDialog
+@onready var txt_graficos:   LineEdit         = $ConfigDialog/Caja/RutaGraficos
 
 # Mapa de formato → ruta de archivo
 const ARCHIVOS := {
@@ -42,15 +46,25 @@ func _ready() -> void:
 		var init: String = cfg.get_value("rutas", "init", INIT_PATH)
 		var gfx: String = cfg.get_value("rutas", "graficos", GFX_PATH)
 		if DirAccess.dir_exists_absolute(init): init_dir = init
-		if DirAccess.dir_exists_absolute(gfx): gfx_dir = gfx
+		if DirAccess.dir_exists_absolute(gfx):
+			gfx_dir = gfx
+			gfx_manual = cfg.get_value("rutas", "manual", false)
 	tex_cache.set_base_path(gfx_dir)
+	txt_graficos.text = gfx_dir
 	btn_help.pressed.connect(help_dialog.popup_centered)
 
 	dialogo.access = FileDialog.ACCESS_FILESYSTEM
 	dialogo.use_native_dialog = true
+	dialogo.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dialogo.file_selected.connect(_on_archivo_elegido)
-	dialogo.dir_selected.connect(_on_graficos_elegidos)
 	add_child(dialogo)
+
+	dialogo_gfx.access = FileDialog.ACCESS_FILESYSTEM
+	dialogo_gfx.use_native_dialog = true
+	dialogo_gfx.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	dialogo_gfx.title = "Elegir la carpeta de gráficos"
+	dialogo_gfx.dir_selected.connect(_on_graficos_elegidos)
+	config_dialog.add_child(dialogo_gfx)
 
 # ─── Carpetas ────────────────────────────────────────────────────────────────
 
@@ -63,7 +77,6 @@ static func buscar(carpeta: String, nombre: String) -> String:
 
 func _on_elegir_pressed() -> void:
 	var file: String = ARCHIVOS[opt_format.selected]
-	dialogo.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	dialogo.title = "Elegir %s" % file
 	dialogo.filters = PackedStringArray(["*.%s" % file.get_extension(), "* ; Todos"])
 	dialogo.popup_centered_ratio(0.7)
@@ -75,28 +88,51 @@ func _on_archivo_elegido(path: String) -> void:
 		parser.clear_all()
 
 	# En un cliente AO, Graficos está al lado de Init
-	var gfx := buscar(carpeta.get_base_dir(), "Graficos")
-	if not gfx.is_empty():
-		_usar_graficos(gfx)
+	var encontrada := gfx_manual or _usar_graficos_de_init()
+	_guardar_rutas()
 	_cargar(path)
-	if gfx.is_empty():
-		dialogo.file_mode = FileDialog.FILE_MODE_OPEN_DIR
-		dialogo.title = "Elegir la carpeta Graficos"
-		dialogo.popup_centered_ratio.call_deferred(0.7)
+	if not encontrada:
+		config_dialog.popup_centered.call_deferred()
+
+# ─── Configuración ───────────────────────────────────────────────────────────
+
+func _on_config_pressed() -> void:
+	config_dialog.popup_centered()
+
+func _on_examinar_pressed() -> void:
+	dialogo_gfx.popup_centered_ratio(0.7)
 
 func _on_graficos_elegidos(carpeta: String) -> void:
+	gfx_manual = true
 	_usar_graficos(carpeta)
-	_clear_preview()
+
+func _on_graficos_auto() -> void:
+	gfx_manual = false
+	_usar_graficos_de_init()
+	_guardar_rutas()
+
+func _usar_graficos_de_init() -> bool:
+	var gfx := buscar(init_dir.get_base_dir(), "Graficos")
+	if gfx.is_empty():
+		return false
+	_usar_graficos(gfx)
+	return true
 
 func _usar_graficos(carpeta: String) -> void:
 	gfx_dir = carpeta
 	tex_cache.set_base_path(gfx_dir)
+	txt_graficos.text = gfx_dir
 	_guardar_rutas()
+	# Redibujar lo que se esté viendo con los gráficos nuevos
+	var elegidos := list_results.get_selected_items()
+	if not elegidos.is_empty():
+		_on_item_selected(elegidos[0])
 
 func _guardar_rutas() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("rutas", "init", init_dir)
 	cfg.set_value("rutas", "graficos", gfx_dir)
+	cfg.set_value("rutas", "manual", gfx_manual)
 	cfg.save(ruta_config)
 
 # ─── Carga ───────────────────────────────────────────────────────────────────

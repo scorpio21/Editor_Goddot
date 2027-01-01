@@ -35,7 +35,7 @@ layout_mode = 2
 
 [node name="TopHB" type="HBoxContainer" parent="Root/TopBar"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="Title" type="Label" parent="Root/TopBar/TopHB"]
 layout_mode = 2
@@ -96,6 +96,11 @@ value = 1.0
 [node name="BtnSearch" type="Button" parent="Root/TopBar/TopHB"]
 layout_mode = 2
 text = "Buscar"
+
+[node name="BtnConfig" type="Button" parent="Root/TopBar/TopHB"]
+layout_mode = 2
+tooltip_text = "Configuración"
+text = "⚙"
 
 [node name="BtnHelp" type="Button" parent="Root/TopBar/TopHB"]
 layout_mode = 2
@@ -158,6 +163,36 @@ dialog_text = "¡Bienvenido al Visor de Gráficos y Equipamiento de Argentum Onl
 Nota que algunas Espadas y Escudos 'Comunes' suelen mostrar la hoja/plantilla (sprite-sheet) completa (.png/.bmp) en lugar de un objeto individual. Esto se debe a un comportamiento Legacy ('Std' Indexing mode) exclusivo del engine original, donde el juego recortaba al vuelo mediante matemáticas en código duro."
 dialog_autowrap = true
 
+[node name="ConfigDialog" type="AcceptDialog" parent="."]
+title = "Configuración"
+initial_position = 2
+size = Vector2i(640, 160)
+ok_button_text = "Cerrar"
+
+[node name="Caja" type="VBoxContainer" parent="ConfigDialog"]
+
+[node name="Etiqueta" type="Label" parent="ConfigDialog/Caja"]
+layout_mode = 2
+text = "Carpeta de gráficos:"
+
+[node name="RutaGraficos" type="LineEdit" parent="ConfigDialog/Caja"]
+layout_mode = 2
+editable = false
+
+[node name="Botones" type="HBoxContainer" parent="ConfigDialog/Caja"]
+layout_mode = 2
+
+[node name="BtnExaminar" type="Button" parent="ConfigDialog/Caja/Botones"]
+layout_mode = 2
+text = "Examinar…"
+
+[node name="BtnAuto" type="Button" parent="ConfigDialog/Caja/Botones"]
+layout_mode = 2
+text = "Usar la de al lado de Init"
+
+[connection signal="pressed" from="Root/TopBar/TopHB/BtnConfig" to="." method="_on_config_pressed"]
+[connection signal="pressed" from="ConfigDialog/Caja/Botones/BtnExaminar" to="." method="_on_examinar_pressed"]
+[connection signal="pressed" from="ConfigDialog/Caja/Botones/BtnAuto" to="." method="_on_graficos_auto"]
 [connection signal="pressed" from="Root/TopBar/TopHB/BtnLoad" to="." method="_on_load_pressed"]
 [connection signal="pressed" from="Root/TopBar/TopHB/BtnElegir" to="." method="_on_elegir_pressed"]
 [connection signal="pressed" from="Root/TopBar/TopHB/BtnSearch" to="." method="_on_search_pressed"]
