@@ -60,68 +60,75 @@ func load_grh_ini(path: String) -> bool:
 				}
 	return true
 
+# Bytes de cada campo: [número de Grh, imagen, fotograma, velocidad]
+const _FORMATOS_IND := [
+	[4, 4, 4, 4], # moderno (Argentum 20)
+	[2, 2, 2, 2], # antiguo
+	[4, 2, 4, 2], # AOSpain
+]
+
 func load_grh_ind(path: String) -> bool:
 	clear_grh()
-	var f = FileAccess.open(path, FileAccess.READ)
-	if not f: return false
-	
-	# Formato antiguo: cabecera de texto y todos los campos de 16 bits
-	if f.get_buffer(15).get_string_from_ascii() == "Argentum Online":
-		_leer_grh_ind_16(f)
-		return true
-	f.seek(0)
+	var datos := FileAccess.get_file_as_bytes(path)
+	if datos.size() < 8: return false
 
-	var _version = f.get_32()
-	var count = f.get_32()
+	# Con cabecera de texto los datos empiezan en 273; sin ella, tras versión y total
+	var con_cabecera := datos.slice(0, 15).get_string_from_ascii() == "Argentum Online"
+	var inicio := 273 if con_cabecera else 8
+	var total := 0 if con_cabecera else datos.decode_u32(4)
 
-	while not f.eof_reached():
-		var grh = f.get_32()
-		if grh <= 0: break
-		
-		var num_frames = f.get_16()
-		if num_frames <= 0: continue
-		
-		if num_frames > 1:
-			var frames = []
-			for i in range(num_frames):
-				frames.append(f.get_32())
-			var speed = f.get_real()
-			grh_data[grh] = {"num_frames": num_frames, "frames": frames, "speed": speed}
-		else:
-			var file_num = f.get_32()
-			var x = f.get_16()
-			var y = f.get_16()
-			var w = f.get_16()
-			var h = f.get_16()
-			grh_data[grh] = {
-				"num_frames": 1,
-				"file_num": file_num,
-				"x": x, "y": y, "w": w, "h": h
-			}
-			if grh == count: break
-	return true
+	# Primero los formatos conocidos y después el resto de combinaciones
+	var formatos := _FORMATOS_IND.duplicate()
+	for n in 16:
+		formatos.append([2 + (n & 1) * 2, 2 + (n & 2), 2 + (n >> 2 & 1) * 2, 2 + (n >> 2 & 2)])
 
-func _leer_grh_ind_16(f: FileAccess) -> void:
-	# Cabecera (255 + CRC + MagicWord) y 5 enteros sin uso
-	f.seek(263 + 10)
+	# El formato bueno es el que lee el archivo entero sin datos imposibles
+	for formato in formatos:
+		var leidos := _leer_grh_ind(datos, inicio, total, formato)
+		if not leidos.is_empty():
+			grh_data = leidos
+			return true
+	return false
 
-	while f.get_position() < f.get_length():
-		var grh = f.get_16()
-		var num_frames = f.get_16()
-		if grh <= 0 or num_frames <= 0: break
+# Devuelve {} si el archivo no encaja con ese formato
+func _leer_grh_ind(datos: PackedByteArray, p: int, total: int, formato: Array) -> Dictionary:
+	var ancho_grh: int = formato[0]
+	var ancho_file: int = formato[1]
+	var ancho_frame: int = formato[2]
+	var ancho_speed: int = formato[3]
+	var leidos := {}
+
+	while p < datos.size():
+		if p + ancho_grh + 2 > datos.size(): return {}
+		var grh := _entero(datos, p, ancho_grh)
+		var num_frames := datos.decode_u16(p + ancho_grh)
+		p += ancho_grh + 2
+		if grh <= 0 or grh > 2000000 or num_frames <= 0 or num_frames >= 1000: return {}
+
+		var largo := num_frames * ancho_frame + ancho_speed if num_frames > 1 else ancho_file + 8
+		if p + largo > datos.size(): return {}
 
 		if num_frames > 1:
-			var frames = []
-			for i in range(num_frames):
-				frames.append(f.get_16())
-			grh_data[grh] = {"num_frames": num_frames, "frames": frames, "speed": f.get_16()}
+			var frames := []
+			for i in num_frames:
+				frames.append(_entero(datos, p + i * ancho_frame, ancho_frame))
+			var s := p + num_frames * ancho_frame
+			var speed: float = datos.decode_float(s) if ancho_speed == 4 else float(datos.decode_u16(s))
+			leidos[grh] = {"num_frames": num_frames, "frames": frames, "speed": speed}
 		else:
-			grh_data[grh] = {
+			var r := p + ancho_file
+			leidos[grh] = {
 				"num_frames": 1,
-				"file_num": f.get_16(),
-				"x": f.get_16(), "y": f.get_16(),
-				"w": f.get_16(), "h": f.get_16()
+				"file_num": _entero(datos, p, ancho_file),
+				"x": datos.decode_u16(r), "y": datos.decode_u16(r + 2),
+				"w": datos.decode_u16(r + 4), "h": datos.decode_u16(r + 6)
 			}
+		p += largo
+		if grh == total: break
+	return leidos
+
+func _entero(datos: PackedByteArray, p: int, ancho: int) -> int:
+	return datos.decode_u16(p) if ancho == 2 else datos.decode_u32(p)
 
 # ----------------- [ CUERPOS ] -----------------
 func load_cuerpos_dat(path: String) -> bool:

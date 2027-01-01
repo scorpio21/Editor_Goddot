@@ -19,6 +19,7 @@ func _init() -> void:
 	_test_graficos_ind()
 	_test_cabezas_ind()
 	_test_formato_32_bits()
+	_test_formato_mixto()
 	print("OK" if fallos == 0 else "%d fallos" % fallos)
 	quit(1 if fallos else 0)
 
@@ -83,3 +84,31 @@ func _test_formato_32_bits() -> void:
 
 	DirAccess.remove_absolute("user://g32.ind")
 	DirAccess.remove_absolute("user://c32.ind")
+
+# AOSpain: cabecera, ids y fotogramas de 32 bits; imagen y velocidad de 16.
+func _test_formato_mixto() -> void:
+	var f := FileAccess.open("user://mixto.ind", FileAccess.WRITE)
+	var cabecera := "Argentum Online".to_ascii_buffer()
+	cabecera.resize(273)
+	f.store_buffer(cabecera)
+	f.store_32(1)
+	f.store_16(1)
+	for v in [7, 2, 3, 4, 5]:
+		f.store_16(v)
+	f.store_32(70000)
+	f.store_16(2)
+	f.store_32(1)
+	f.store_32(1)
+	f.store_16(9)
+	f.close()
+	var p := Parser.new()
+	check(p.load_grh_ind("user://mixto.ind"), "cargar formato mixto")
+	check(p.grh_data.get(1, {}).get("file_num") == 7, "mixto: gráfico fijo")
+	check(p.grh_data.get(70000, {}).get("frames") == [1, 1], "mixto: animación")
+
+	# Un formato desconocido debe avisar, no cargar basura
+	f = FileAccess.open("user://mixto.ind", FileAccess.WRITE)
+	f.store_string("esto no es un indice de graficos")
+	f.close()
+	check(not p.load_grh_ind("user://mixto.ind"), "rechaza un archivo que no entiende")
+	DirAccess.remove_absolute("user://mixto.ind")
