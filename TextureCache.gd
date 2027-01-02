@@ -34,12 +34,29 @@ func get_texture(file_num: int) -> ImageTexture:
 	_cache[file_num] = itex
 	return itex
 
+func carpeta() -> String:
+	return _base_path
+
+# Enseña esa imagen en vez de la del disco, sin guardarla
+func reemplazar(file_num: int, img: Image) -> void:
+	_cache[file_num] = ImageTexture.create_from_image(img)
+
+func olvidar(file_num: int) -> void:
+	_cache.erase(file_num)
+
+func ruta(file_num: int) -> String:
+	return _ruta_grafico(file_num)
+
 func _ruta_grafico(file_num: int) -> String:
-	var stem := _base_path + "/" + str(file_num)
-	for ext: String in _EXTENSIONES:
-		var ruta: String = stem + ext
-		if FileAccess.file_exists(ruta):
-			return ruta
+	# La raíz primero y después las subcarpetas (p. ej. Graficos/Arboles)
+	var carpetas := PackedStringArray([_base_path])
+	for sub in DirAccess.get_directories_at(_base_path):
+		carpetas.append(_base_path.path_join(sub))
+	for carpeta in carpetas:
+		for ext: String in _EXTENSIONES:
+			var ruta: String = carpeta.path_join(str(file_num) + ext)
+			if FileAccess.file_exists(ruta):
+				return ruta
 	return ""
 
 func _aplicar_mascara_magenta(img: Image) -> void:

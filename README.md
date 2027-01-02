@@ -88,6 +88,14 @@ Al cargar cuerpos, cabezas o equipo, el editor intenta cargar `graficos.ini` (o 
 
 ---
 
+### Cuadrar la cabeza
+
+Con los gráficos cargados, haz clic derecho en un grh de la lista y elige **Editar**. Se abre el cuerpo con su cabeza, dibujados como en el cliente de AOSpain. Las flechas mueven la cabeza 1 px (5 px con Mayús) y **Guardar** escribe el desplazamiento en `Init/Personajes.ind`, dejando antes una copia en `Personajes.ind.bak`.
+
+El desplazamiento es por cuerpo: cambia para todas las cabezas que lleve ese cuerpo.
+
+Si lo descentrado es el cuerpo en una dirección, activa **Mover cuerpo**: las flechas desplazan su dibujo dentro del PNG. Al guardar, la imagen original queda en la carpeta `Graficos_originales`, junto a `Graficos`. Solo funciona con PNG.
+
 ## Formatos reconocidos
 
 | Selector | Archivo | Contenido |

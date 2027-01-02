@@ -290,3 +290,52 @@ func load_cabezas_ind(path: String) -> bool:
 			head.append(f.get_32() if es_32 else f.get_16())
 		head_data[i] = head
 	return true
+
+# ----------------- [ PERSONAJES.IND ] -----------------
+# Cabecera de 263 bytes, número de cuerpos y un registro por cuerpo:
+# 4 grh de caminata y el desplazamiento de la cabeza (X, Y)
+const _INICIO_PERSONAJES := 265
+
+# Bytes por registro (20 o 12); 0 si el archivo no cuadra
+func _ancho_personajes(datos: PackedByteArray) -> int:
+	if datos.size() < _INICIO_PERSONAJES: return 0
+	var n := datos.decode_u16(_INICIO_PERSONAJES - 2)
+	for ancho: int in [20, 12]:
+		if n > 0 and datos.size() == _INICIO_PERSONAJES + n * ancho:
+			return ancho
+	return 0
+
+func load_personajes_ind(path: String) -> bool:
+	clear_bodies()
+	var datos := FileAccess.get_file_as_bytes(path)
+	var ancho := _ancho_personajes(datos)
+	if ancho == 0: return false
+	var ancho_grh := (ancho - 4) / 4
+	for i in datos.decode_u16(_INICIO_PERSONAJES - 2):
+		var p := _INICIO_PERSONAJES + i * ancho
+		var walk := []
+		for j in 4:
+			walk.append(_entero(datos, p + j * ancho_grh, ancho_grh))
+		body_data[i + 1] = {
+			"walk": walk,
+			"headoffsetx": datos.decode_s16(p + ancho - 4),
+			"headoffsety": datos.decode_s16(p + ancho - 2)
+		}
+	return true
+
+# Cambia solo los 4 bytes del desplazamiento; antes deja una copia en .bak
+func save_head_offset(path: String, body_id: int, x: int, y: int) -> Error:
+	var datos := FileAccess.get_file_as_bytes(path)
+	var ancho := _ancho_personajes(datos)
+	if ancho == 0: return ERR_FILE_CORRUPT if not datos.is_empty() else ERR_FILE_NOT_FOUND
+	if body_id < 1 or body_id > datos.decode_u16(_INICIO_PERSONAJES - 2): return ERR_INVALID_PARAMETER
+	if not FileAccess.file_exists(path + ".bak"):
+		var copia := DirAccess.copy_absolute(path, path + ".bak")
+		if copia != OK: return copia
+	var f := FileAccess.open(path, FileAccess.READ_WRITE)
+	if not f: return FileAccess.get_open_error()
+	f.seek(_INICIO_PERSONAJES + body_id * ancho - 4)
+	f.store_16(x & 0xFFFF)
+	f.store_16(y & 0xFFFF)
+	f.close()
+	return OK

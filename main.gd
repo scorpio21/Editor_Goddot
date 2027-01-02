@@ -14,6 +14,9 @@ var gfx_manual  := false  # true si se fijó en Configuración
 var ruta_config := "user://rutas.cfg"
 var dialogo     := FileDialog.new()
 var dialogo_gfx := FileDialog.new()
+var editor      := EditorCabeza.new()
+var menu        := PopupMenu.new()
+var grh_menu    := 0  # grh sobre el que se abrió el menú
 
 # Referencias UI a la escena principal
 @onready var opt_format:     OptionButton     = $Root/TopBar/TopHB/OptFormat
@@ -66,6 +69,13 @@ func _ready() -> void:
 	dialogo_gfx.dir_selected.connect(_on_graficos_elegidos)
 	config_dialog.add_child(dialogo_gfx)
 
+	add_child(editor)
+	menu.add_item("Editar", 0)
+	menu.id_pressed.connect(func(_id: int): editar_grh(grh_menu))
+	add_child(menu)
+	list_results.allow_rmb_select = true
+	list_results.item_clicked.connect(_on_item_clicked)
+
 # ─── Carpetas ────────────────────────────────────────────────────────────────
 
 # Ruta de un archivo o subcarpeta sin distinguir mayúsculas; "" si no está
@@ -76,12 +86,24 @@ static func buscar(carpeta: String, nombre: String) -> String:
 	return ""
 
 func _on_elegir_pressed() -> void:
-	var file: String = ARCHIVOS[opt_format.selected]
-	dialogo.title = "Elegir %s" % file
-	dialogo.filters = PackedStringArray(["*.%s" % file.get_extension(), "* ; Todos"])
+	dialogo.title = "Elegir archivo"
+	dialogo.filters = PackedStringArray(["*.ini, *.ind, *.dat ; Archivos de AO", "* ; Todos"])
 	dialogo.popup_centered_ratio(0.7)
 
+# Formato que corresponde a ese nombre de archivo (p. ej. OldGraficos.ind); -1 si no se reconoce
+static func detectar_formato(path: String) -> int:
+	var nombre := path.get_file().to_lower()
+	for i: int in ARCHIVOS:
+		var conocido: String = ARCHIVOS[i].to_lower()
+		if nombre.get_extension() == conocido.get_extension() and nombre.get_basename().contains(conocido.get_basename()):
+			return i
+	return -1
+
 func _on_archivo_elegido(path: String) -> void:
+	var formato := detectar_formato(path)
+	if formato >= 0:
+		opt_format.select(formato)
+
 	var carpeta := path.get_base_dir()
 	if carpeta != init_dir:
 		init_dir = carpeta
@@ -180,8 +202,7 @@ func _cargar(path: String) -> void:
 	var dict   := _get_current_dict()
 	var keys   := dict.keys()
 	keys.sort()
-	var limite := mini(3000, keys.size())
-	for i in range(limite):
+	for i in keys.size():
 		var id = keys[i]
 		var txt = "ID %d" % id
 		
@@ -234,6 +255,50 @@ func _on_item_selected(index: int) -> void:
 	var id := int(list_results.get_item_metadata(index))
 	_clear_preview()
 	_show_preview(id)
+
+# ─── Editar la cabeza ────────────────────────────────────────────────────────
+
+func _on_item_clicked(index: int, _posicion: Vector2, boton: int) -> void:
+	# Solo en las listas de gráficos
+	if boton != MOUSE_BUTTON_RIGHT or opt_format.selected > 1:
+		return
+	grh_menu = int(list_results.get_item_metadata(index))
+	menu.position = Vector2i(get_screen_position() + get_global_mouse_position())
+	menu.reset_size()
+	menu.popup()
+
+# Cuerpo o cabeza que usa ese grh, por la animación o por uno de sus fotogramas
+static func buscar_uso(p: AOParser, grh: int) -> Dictionary:
+	var usa := func(ids: Array) -> bool:
+		for id: int in ids:
+			if id == grh or grh in p.grh_data.get(id, {}).get("frames", []):
+				return true
+		return false
+	for id: int in p.body_data:
+		if usa.call(p.body_data[id].get("walk", [])):
+			return {"cuerpo": id}
+	for id: int in p.head_data:
+		if usa.call(p.head_data[id]):
+			return {"cabeza": id}
+	return {}
+
+func editar_grh(grh: int) -> void:
+	# Parser propio para no pisar lo que se está viendo en la lista
+	var datos := AOParser.new()
+	datos.grh_data = parser.grh_data
+	var ruta := buscar(init_dir, "Personajes.ind")
+	if ruta.is_empty() or not datos.load_personajes_ind(ruta):
+		_error("No se pudo cargar Personajes.ind en %s" % init_dir)
+		return
+	if not datos.load_cabezas_ind(buscar(init_dir, "Cabezas.ind")) or datos.head_data.is_empty():
+		_error("No se pudo cargar Cabezas.ind en %s" % init_dir)
+		return
+	var uso := buscar_uso(datos, grh)
+	editor.abrir(datos, tex_cache, ruta, uso.get("cuerpo", 1), uso.get("cabeza", 1))
+
+func _error(texto: String) -> void:
+	lbl_status.text = "❌ " + texto
+	lbl_status.add_theme_color_override("font_color", Color(0.9, 0.3, 0.3))
 
 # ─── Preview ─────────────────────────────────────────────────────────────────
 
